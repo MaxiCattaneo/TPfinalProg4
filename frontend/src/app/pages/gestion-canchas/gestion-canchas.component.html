@@ -1,0 +1,126 @@
+<div class="container mt-4">
+  <h2>Gestión de canchas</h2>
+
+  <div *ngIf="mensaje" class="alert mt-3" [ngClass]="mensajeExito ? 'alert-success' : 'alert-danger'">
+    {{ mensaje }}
+  </div>
+
+  <!-- Selección de complejo -->
+  <div class="mb-3" style="max-width: 420px;">
+    <label for="complejoSelect" class="form-label">Complejo</label>
+    <select
+      id="complejoSelect"
+      class="form-select"
+      [(ngModel)]="complejoId"
+      name="complejo"
+      (change)="onCambiarComplejo()"
+      [disabled]="modo !== 'lista'"
+    >
+      <option [ngValue]="null" disabled>Seleccione un complejo</option>
+      <option *ngFor="let c of complejos" [ngValue]="c.id">{{ c.nombre }}</option>
+    </select>
+  </div>
+
+  <!-- LISTADO -->
+  <div *ngIf="modo === 'lista' && complejoId !== null">
+    <button class="btn btn-primary mb-3" (click)="nuevaCancha()">Nueva cancha</button>
+
+    <p *ngIf="!canchas.length" class="text-muted">Este complejo todavía no tiene canchas registradas.</p>
+
+    <div class="table-responsive" *ngIf="canchas.length">
+      <table class="table table-striped align-middle">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Deporte</th>
+            <th>Superficie</th>
+            <th>Precio por hora</th>
+            <th>Adicionales</th>
+            <th class="text-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of canchas">
+            <td>{{ c.nombre }}</td>
+            <td>{{ textoDeporte(c.deporte) }}</td>
+            <td>{{ textoSuperficie(c.superficie) }}</td>
+            <td>{{ c.precioPorHora | currency: 'ARS' : 'symbol-narrow' }}</td>
+            <td>{{ adicionales(c) }}</td>
+            <td class="text-end">
+              <button class="btn btn-sm btn-outline-secondary me-2" (click)="editar(c)">Modificar</button>
+              <button class="btn btn-sm btn-outline-danger" (click)="pedirEliminar(c)">Eliminar</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Confirmación de baja -->
+    <div *ngIf="canchaAEliminar" class="alert alert-warning">
+      ¿Desea eliminar la cancha <strong>{{ canchaAEliminar.nombre }}</strong>?
+      <div class="mt-2">
+        <button class="btn btn-danger btn-sm me-2" (click)="confirmarEliminacion()">Confirmar eliminación</button>
+        <button class="btn btn-outline-secondary btn-sm" (click)="canchaAEliminar = null">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORMULARIO (alta y modificación) -->
+  <form *ngIf="modo !== 'lista'" (ngSubmit)="guardar()" novalidate class="card card-body mt-3" style="max-width: 620px;">
+    <h4 class="mb-3">{{ modo === 'alta' ? 'Nueva cancha' : 'Modificar cancha' }}</h4>
+
+    <div class="mb-3">
+      <label for="deporte" class="form-label">Deporte *</label>
+      <select id="deporte" name="deporte" class="form-select" [(ngModel)]="form.deporte"
+              [class.is-invalid]="errores['deporte']">
+        <option value="" disabled>Seleccione un deporte</option>
+        <option *ngFor="let d of deportes" [value]="d.valor">{{ d.texto }}</option>
+      </select>
+      <div class="invalid-feedback">{{ errores['deporte'] }}</div>
+    </div>
+
+    <div class="mb-3">
+      <label for="nombre" class="form-label">Nombre o número de cancha *</label>
+      <input id="nombre" name="nombre" type="text" class="form-control" [(ngModel)]="form.nombre"
+             placeholder="Ej: Cancha 5" [class.is-invalid]="errores['nombre']" autocomplete="off" />
+      <div class="invalid-feedback">{{ errores['nombre'] }}</div>
+    </div>
+
+    <div class="mb-3">
+      <label for="superficie" class="form-label">Tipo de superficie *</label>
+      <select id="superficie" name="superficie" class="form-select" [(ngModel)]="form.superficie"
+              [class.is-invalid]="errores['superficie']">
+        <option value="" disabled>Seleccione una superficie</option>
+        <option *ngFor="let s of superficies" [value]="s.valor">{{ s.texto }}</option>
+      </select>
+      <div class="invalid-feedback">{{ errores['superficie'] }}</div>
+    </div>
+
+    <div class="mb-3">
+      <label for="precio" class="form-label">Precio por hora *</label>
+      <input id="precio" name="precio" type="text" inputmode="decimal" class="form-control"
+             [(ngModel)]="precioTexto" placeholder="Ej: 15000" [class.is-invalid]="errores['precioPorHora']"
+             autocomplete="off" />
+      <div class="invalid-feedback">{{ errores['precioPorHora'] }}</div>
+    </div>
+
+    <div class="mb-3">
+      <span class="form-label d-block">Características adicionales (opcional)</span>
+      <div class="form-check form-check-inline">
+        <input id="iluminacion" name="iluminacion" type="checkbox" class="form-check-input" [(ngModel)]="form.iluminacion" />
+        <label for="iluminacion" class="form-check-label">Iluminación</label>
+      </div>
+      <div class="form-check form-check-inline">
+        <input id="techado" name="techado" type="checkbox" class="form-check-input" [(ngModel)]="form.techado" />
+        <label for="techado" class="form-check-label">Techado</label>
+      </div>
+    </div>
+
+    <div>
+      <button type="submit" class="btn btn-primary me-2">
+        {{ modo === 'alta' ? 'Guardar cancha' : 'Guardar cambios' }}
+      </button>
+      <button type="button" class="btn btn-outline-secondary" (click)="cancelar()">Cancelar</button>
+    </div>
+  </form>
+</div>

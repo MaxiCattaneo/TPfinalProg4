@@ -1,0 +1,205 @@
+<div class="container mt-4">
+  <h2>Reservar cancha</h2>
+
+  <div *ngIf="errorGeneral" class="alert alert-danger mt-3">{{ errorGeneral }}</div>
+
+  <!-- 1-2. BÚSQUEDA -->
+  <form *ngIf="paso === 'buscar'" (ngSubmit)="buscar()" novalidate class="card card-body mt-3" style="max-width: 620px;">
+    <h4 class="mb-3">Buscar cancha</h4>
+
+    <div class="mb-3">
+      <label for="ubicacion" class="form-label">Ubicación (localidad o barrio)</label>
+      <input id="ubicacion" name="ubicacion" type="text" class="form-control" list="ubicacionesList"
+             [(ngModel)]="criterios.ubicacion" placeholder="Ej: Rosario (opcional)" autocomplete="off" />
+      <datalist id="ubicacionesList">
+        <option *ngFor="let u of ubicaciones" [value]="u"></option>
+      </datalist>
+    </div>
+
+    <div class="mb-3">
+      <label for="deporte" class="form-label">Deporte *</label>
+      <select id="deporte" name="deporte" class="form-select" [(ngModel)]="criterios.deporte"
+              [class.is-invalid]="errores['deporte']">
+        <option value="" disabled>Seleccione un deporte</option>
+        <option *ngFor="let d of deportes" [value]="d.valor">{{ d.texto }}</option>
+      </select>
+      <div class="invalid-feedback">{{ errores['deporte'] }}</div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label for="fecha" class="form-label">Fecha *</label>
+        <input id="fecha" name="fecha" type="date" class="form-control" [min]="hoy"
+               [(ngModel)]="criterios.fecha" [class.is-invalid]="errores['fecha']" />
+        <div class="invalid-feedback">{{ errores['fecha'] }}</div>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label for="turno" class="form-label">Horario *</label>
+        <select id="turno" name="turno" class="form-select" [(ngModel)]="criterios.turnoId"
+                [class.is-invalid]="errores['turnoId']">
+          <option [ngValue]="null" disabled>Seleccione un horario</option>
+          <option *ngFor="let t of turnos" [ngValue]="t.id">{{ horario(t.horaInicio, t.horaFin ?? null) }}</option>
+        </select>
+        <div class="invalid-feedback">{{ errores['turnoId'] }}</div>
+      </div>
+    </div>
+
+    <div>
+      <button type="submit" class="btn btn-primary" [disabled]="buscando">
+        {{ buscando ? 'Buscando...' : 'Buscar canchas' }}
+      </button>
+    </div>
+  </form>
+
+  <!-- 3. RESULTADOS -->
+  <div *ngIf="paso === 'resultados'" class="mt-3">
+    <p class="text-muted mb-2">
+      {{ textoDeporte(criterios.deporte) }} · {{ criterios.fecha | date: 'dd/MM/yyyy' }}
+      <span *ngIf="criterios.ubicacion"> · {{ criterios.ubicacion }}</span>
+    </p>
+    <button class="btn btn-outline-secondary btn-sm mb-3" (click)="nuevaBusqueda()">Modificar búsqueda</button>
+
+    <!-- Coincidencias exactas -->
+    <div *ngIf="resultados.length" class="table-responsive">
+      <table class="table table-striped align-middle">
+        <thead>
+          <tr>
+            <th>Complejo</th><th>Cancha</th><th>Superficie</th><th>Adicionales</th>
+            <th>Horario</th><th>Precio total</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of resultados">
+            <td>{{ r.complejoNombre }}<br /><small class="text-muted">{{ r.ubicacion }}</small></td>
+            <td>{{ r.canchaNombre }}</td>
+            <td>{{ textoSuperficie(r.superficie) }}</td>
+            <td>{{ adicionales(r) }}</td>
+            <td>{{ horario(r.horaInicio, r.horaFin) }}</td>
+            <td>{{ r.precioTotal | currency: 'ARS' : 'symbol-narrow' }}</td>
+            <td class="text-end"><button class="btn btn-sm btn-primary" (click)="seleccionar(r)">Seleccionar</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Sin resultados -->
+    <div *ngIf="!resultados.length && mensajeBusqueda" class="alert alert-warning">{{ mensajeBusqueda }}</div>
+
+    <!-- Alternativas (búsqueda sin resultados o turno perdido) -->
+    <div *ngIf="!resultados.length && alternativasAMostrar.length">
+      <h5>Alternativas similares</h5>
+      <p class="text-muted">Mismo deporte, en horarios cercanos.</p>
+      <div class="table-responsive">
+        <table class="table table-striped align-middle">
+          <thead>
+            <tr>
+              <th>Complejo</th><th>Cancha</th><th>Superficie</th><th>Adicionales</th>
+              <th>Horario</th><th>Precio total</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of alternativasAMostrar">
+              <td>{{ r.complejoNombre }}<br /><small class="text-muted">{{ r.ubicacion }}</small></td>
+              <td>{{ r.canchaNombre }}</td>
+              <td>{{ textoSuperficie(r.superficie) }}</td>
+              <td>{{ adicionales(r) }}</td>
+              <td>{{ horario(r.horaInicio, r.horaFin) }}</td>
+              <td>{{ r.precioTotal | currency: 'ARS' : 'symbol-narrow' }}</td>
+              <td class="text-end"><button class="btn btn-sm btn-primary" (click)="seleccionar(r)">Seleccionar</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5-6. RESUMEN Y PAGO -->
+  <div *ngIf="paso === 'resumen' && seleccion" class="card card-body mt-3" style="max-width: 620px;">
+    <h4 class="mb-3">Resumen de la reserva</h4>
+
+    <dl class="row mb-3">
+      <dt class="col-sm-4">Complejo</dt>
+      <dd class="col-sm-8">{{ seleccion.complejoNombre }}<span *ngIf="seleccion.ubicacion"> ({{ seleccion.ubicacion }})</span></dd>
+      <dt class="col-sm-4">Cancha</dt>
+      <dd class="col-sm-8">{{ seleccion.canchaNombre }} · {{ textoDeporte(seleccion.deporte) }} · {{ textoSuperficie(seleccion.superficie) }}</dd>
+      <dt class="col-sm-4">Adicionales</dt>
+      <dd class="col-sm-8">{{ adicionales(seleccion) }}</dd>
+      <dt class="col-sm-4">Fecha</dt>
+      <dd class="col-sm-8">{{ seleccion.fecha | date: 'dd/MM/yyyy' }}</dd>
+      <dt class="col-sm-4">Horario</dt>
+      <dd class="col-sm-8">{{ horario(seleccion.horaInicio, seleccion.horaFin) }}</dd>
+      <dt class="col-sm-4">Precio total</dt>
+      <dd class="col-sm-8 fs-5 fw-bold">{{ seleccion.precioTotal | currency: 'ARS' : 'symbol-narrow' }}</dd>
+    </dl>
+
+    <div class="mb-3">
+      <span class="form-label d-block">Método de pago</span>
+      <div class="form-check">
+        <input id="mp" name="medioPago" type="radio" class="form-check-input" checked disabled />
+        <label for="mp" class="form-check-label">Mercado Pago</label>
+      </div>
+    </div>
+
+    <div class="form-check mb-3">
+      <input id="simular" name="simular" type="checkbox" class="form-check-input" [(ngModel)]="simularRechazo" />
+      <label for="simular" class="form-check-label text-muted">Simular pago rechazado (solo para pruebas)</label>
+    </div>
+
+    <div *ngIf="errorPago" class="alert alert-danger">
+      {{ errorPago }}
+      <div class="mt-2">
+        <button class="btn btn-sm btn-danger" (click)="confirmarYPagar()" [disabled]="procesando">Reintentar pago</button>
+      </div>
+    </div>
+
+    <div>
+      <button class="btn btn-primary me-2" (click)="confirmarYPagar()" [disabled]="procesando">
+        {{ procesando ? 'Procesando pago...' : 'Confirmar y pagar' }}
+      </button>
+      <button class="btn btn-outline-secondary" (click)="cancelarResumen()" [disabled]="procesando">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- 8. COMPROBANTE -->
+  <div *ngIf="paso === 'comprobante' && comprobante" class="card card-body mt-3" style="max-width: 620px;">
+    <div class="alert alert-success">La reserva se registró exitosamente. Te enviamos la confirmación.</div>
+    <h4 class="mb-1">Comprobante de reserva</h4>
+    <p class="mb-3">Código: <strong class="fs-4">{{ comprobante.codigo }}</strong></p>
+
+    <dl class="row mb-3">
+      <dt class="col-sm-4">Complejo</dt><dd class="col-sm-8">{{ comprobante.nombreComplejo }}</dd>
+      <dt class="col-sm-4">Cancha</dt>
+      <dd class="col-sm-8">{{ comprobante.nombreCancha }} · {{ textoDeporte(comprobante.deporte) }}</dd>
+      <dt class="col-sm-4">Fecha</dt><dd class="col-sm-8">{{ comprobante.fecha | date: 'dd/MM/yyyy' }}</dd>
+      <dt class="col-sm-4">Horario</dt><dd class="col-sm-8">{{ horario(comprobante.horaInicio, comprobante.horaFin) }}</dd>
+      <dt class="col-sm-4">Total pagado</dt>
+      <dd class="col-sm-8">{{ comprobante.precioTotal | currency: 'ARS' : 'symbol-narrow' }} (Mercado Pago)</dd>
+      <dt class="col-sm-4">Reserva a nombre de</dt><dd class="col-sm-8">{{ comprobante.nombreUsuario }}</dd>
+    </dl>
+
+    <div>
+      <button class="btn btn-outline-secondary me-2" (click)="imprimir()">Imprimir comprobante</button>
+      <button class="btn btn-primary" (click)="nuevaBusqueda()">Hacer otra reserva</button>
+    </div>
+  </div>
+
+  <!-- 7a. MODAL: el turno ya no está disponible -->
+  <div *ngIf="mostrarModalNoDisponible">
+    <div class="modal-backdrop fade show"></div>
+    <div class="modal d-block" tabindex="-1" role="dialog">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Turno no disponible</h5>
+          </div>
+          <div class="modal-body">
+            <p class="mb-0">{{ mensajeNoDisponible }}</p>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary" (click)="aceptarNoDisponible()">Aceptar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
