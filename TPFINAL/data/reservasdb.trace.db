@@ -1928,3 +1928,7 @@ Caused by: java.lang.NumberFormatException: Error at index 2 in: "02/09/"
 	at org.h2.util.DateTimeUtils.parseDateValue(DateTimeUtils.java:190)
 	at org.h2.value.ValueDate.parse(ValueDate.java:51)
 	... 105 more
+2026-12-14 10:48:24.036366-03:00 jdbc[13]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Error de Sintaxis en sentencia SQL "[*]ROL"; se esperaba "ROLLBACK, REVOKE, RUNSCRIPT, RELEASE, REFRESH"
+Syntax error in SQL statement "[*]ROL"; expected "ROLLBACK, REVOKE, RUNSCRIPT, RELEASE, REFRESH"; SQL statement:
+ROL [42001-232]
